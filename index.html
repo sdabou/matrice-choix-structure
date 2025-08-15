@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Comparateur de Structures Juridiques</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 2rem;
+      background-color: #f7f9fc;
+      color: #333;
+    }
+    h1, h2 {
+      text-align: center;
+      color: #003366;
+    }
+    .logo {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+    .logo img {
+      max-width: 180px;
+      height: auto;
+    }
+    .form-section {
+      background-color: #fff;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    label {
+      display: block;
+      margin-top: 1rem;
+    }
+    input, select {
+      width: 100%;
+      padding: 0.5rem;
+      margin-top: 0.3rem;
+    }
+    button {
+      margin-top: 1rem;
+      padding: 1rem;
+      font-size: 1rem;
+      width: 100%;
+      background-color: #003366;
+      color: white;
+      border: none;
+      border-radius: 5px;
+    }
+    button:hover {
+      background-color: #0052cc;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 2rem;
+      background: #fff;
+    }
+    th, td {
+      padding: 0.75rem;
+      border: 1px solid #ccc;
+      text-align: center;
+    }
+    th {
+      background-color: #003366;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <div class="logo">
+    <img src="logo SDA.jpg" alt="Logo SDA Expertise">
+  </div>
+
+  <h1>Comparateur de Statuts</h1>
+
+  <div class="form-section">
+    <h2>Données Personnelles</h2>
+    <label>Nombre de parts fiscales :</label>
+    <input type="number" id="parts" value="3">
+
+    <label>Rémunération du conjoint (€/an) :</label>
+    <input type="number" id="conjoint" value="36000">
+
+    <label>Jours facturés par an :</label>
+    <input type="number" id="jours" value="200">
+
+    <label>Taux journalier moyen (€ HT) :</label>
+    <input type="number" id="tjm" value="950">
+
+    <label>Frais généraux annuels (€) :</label>
+    <input type="number" id="frais" value="15000">
+  </div>
+
+  <button onclick="calculerComparaison()">Comparer les structures</button>
+  <button onclick="genererPDF()">Exporter en PDF</button>
+
+  <div id="resultats"></div>
+  <div class="form-section" id="recommandation">
+    <h2>Recommandations - Choix de structure</h2>
+    <p>
+      En fonction des charges sociales et du revenu net disponible, la structure la plus avantageuse semble être automatiquement celle générant le revenu net le plus élevé, après impôts.
+      <br><br>
+      Veuillez considérer également d'autres facteurs non financiers (assurance chômage, flexibilité juridique, investissements, cession de parts...) pour un choix optimisé.
+    </p>
+  </div>
+
+  <script>
+    function calculRSI(revenu) {
+      const PASS = 43872;
+      let cotisations = 0;
+      cotisations += revenu * 0.0635;
+      cotisations += revenu * 0.0085;
+      cotisations += revenu * 0.031;
+      cotisations += Math.min(revenu, PASS) * 0.1775;
+      if (revenu > PASS) {
+        cotisations += (revenu - PASS) * 0.006;
+      }
+      const baseComplementaire = Math.min(revenu, 42946);
+      cotisations += baseComplementaire * 0.07;
+      return Math.round(cotisations);
+    }
+
+    function calculIR(revenu, parts) {
+      const tranches = [
+        { plafond: 11294, taux: 0 },
+        { plafond: 28797, taux: 0.11 },
+        { plafond: 82341, taux: 0.30 },
+        { plafond: 177106, taux: 0.41 },
+        { plafond: Infinity, taux: 0.45 }
+      ];
+      let revenuParPart = revenu / parts;
+      let impotParPart = 0;
+      let revenuRestant = revenuParPart;
+      let dernierPlafond = 0;
+
+      for (let tranche of tranches) {
+        let montantTranche = Math.min(revenuRestant, tranche.plafond - dernierPlafond);
+        if (montantTranche > 0) {
+          impotParPart += montantTranche * tranche.taux;
+          revenuRestant -= montantTranche;
+        }
+        dernierPlafond = tranche.plafond;
+        if (revenuRestant <= 0) break;
+      }
+
+      return Math.round(impotParPart * parts);
+    }
+
+    function calculerComparaison() {
+      const parts = parseFloat(document.getElementById("parts").value);
+      const jours = parseFloat(document.getElementById("jours").value);
+      const tjm = parseFloat(document.getElementById("tjm").value);
+      const frais = parseFloat(document.getElementById("frais").value);
+
+      const chiffreAffaires = jours * tjm;
+
+      const remunerationIS = chiffreAffaires - frais;
+      const salaireBrutIS = remunerationIS / 1.42;
+      const chargesSalarialesIS = salaireBrutIS * 0.22;
+      const chargesPatronalesIS = salaireBrutIS * 0.42;
+      const netSasuIS = salaireBrutIS - chargesSalarialesIS;
+      const irIS = calculIR(netSasuIS * 12, parts);
+
+      const remunerationIR = chiffreAffaires - frais;
+      const csgIR = remunerationIR * 0.172;
+      const netSasuIR = remunerationIR - csgIR;
+      const irIR = calculIR(netSasuIR * 12, parts);
+
+      const remunerationEurl = chiffreAffaires - frais;
+      const rsi = calculRSI(remunerationEurl);
+      const netEurlIS = remunerationEurl - rsi;
+      const irEURL = calculIR(netEurlIS * 12, parts);
+
+      document.getElementById("resultats").innerHTML = `
+        <div id="tableau-comparatif">
+          <table>
+            <thead>
+              <tr>
+                <th>Structure</th>
+                <th>CA</th>
+                <th>Charges Sociales</th>
+                <th>Net Disponible</th>
+                <th>Impôt sur le revenu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>SASU IS</td>
+                <td>${chiffreAffaires.toLocaleString()} €</td>
+                <td>${(chargesSalarialesIS + chargesPatronalesIS).toLocaleString()} €</td>
+                <td>${netSasuIS.toLocaleString()} €</td>
+                <td>${irIS.toLocaleString()} €</td>
+              </tr>
+              <tr>
+                <td>SASU IR</td>
+                <td>${chiffreAffaires.toLocaleString()} €</td>
+                <td>${csgIR.toLocaleString()} €</td>
+                <td>${netSasuIR.toLocaleString()} €</td>
+                <td>${irIR.toLocaleString()} €</td>
+              </tr>
+              <tr>
+                <td>EURL IS</td>
+                <td>${chiffreAffaires.toLocaleString()} €</td>
+                <td>${rsi.toLocaleString()} €</td>
+                <td>${netEurlIS.toLocaleString()} €</td>
+                <td>${irEURL.toLocaleString()} €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function genererPDF() {
+      const element = document.getElementById("tableau-comparatif");
+      html2pdf().set({
+        margin: 0.5,
+        filename: 'comparatif_structures.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+      }).from(element).save();
+    }
+  </script>
+</body>
+</html>
